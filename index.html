@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamPace — Daily Study Task & Accountability Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ring-transition {
+      transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification (no browser alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-medium shadow-xl border border-slate-700 flex items-center gap-2.5 fade-in no-print">
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">Saved!</span>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 fade-in">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Are you sure?</h3>
+      <p id="confirm-text" class="mt-2 text-sm text-slate-600">This action cannot be undone.</p>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-blue-600 flex items-center justify-center text-white shadow-md shadow-brand-500/25">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-none">ExamPace</h1>
+          <p class="text-xs text-slate-500 mt-0.5 font-medium">Daily Study Task &amp; Accountability Tracker</p>
+        </div>
+      </div>
+
+      <!-- Status, Role Toggle & Student Info -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <span id="sync-status-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 transition">
+          <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="sync-status-text">Syncing...</span>
+        </span>
+
+        <!-- Editor Role Toggle: You vs Friend -->
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200" title="Switch who is currently editing">
+          <button type="button" data-role="You" class="role-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-white text-brand-700 shadow-sm">
+            You
+          </button>
+          <button type="button" data-role="Friend" class="role-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-500 hover:text-slate-800">
+            Friend
+          </button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+          <span class="text-xs text-slate-400 font-medium">Student:</span>
+          <input id="student-name" type="text" value="Aarav" maxlength="24"
+            class="bg-transparent text-xs font-bold text-slate-800 w-20 focus:outline-none"
+            title="Click to edit student name" />
+        </div>
+        <span id="current-date-badge" class="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-100 rounded-xl px-3 py-1.5"></span>
+      </div>
+    </div>
+
+    <!-- Shared Room Bar -->
+    <div class="bg-slate-50 border-t border-slate-200/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-slate-500 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Room Code:
+          </span>
+          <span id="room-code-display" class="font-mono font-extrabold text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-0.5 rounded-lg tracking-wider">------</span>
+          <div class="flex items-center gap-1">
+            <input id="join-room-input" type="text" maxlength="12" placeholder="Enter code"
+              class="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" id="join-room-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold transition">
+              Join
+            </button>
+          </div>
+        </div>
+        <button type="button" id="share-room-btn" class="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+          Share Room Link
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 overflow-x-auto no-scrollbar">
+      <nav class="flex gap-1.5 py-2" aria-label="Main Tabs">
+        <button data-tab="tasks" class="nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-brand-600 text-white shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          Today's Tasks
+        </button>
+        <button data-tab="timer" class="nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Study Timer
+        </button>
+        <button data-tab="report" class="nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Accountability Report
+        </button>
+        <button data-tab="history" class="nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          Score History
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+
+    <!-- Daily Motivational Quote Banner -->
+    <section class="rounded-2xl bg-gradient-to-r from-brand-900 via-brand-700 to-blue-600 text-white p-4 sm:p-5 shadow-lg shadow-brand-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+      <div class="flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-5 h-5 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/>
+          </svg>
+        </div>
+        <div>
+          <span class="text-[11px] uppercase tracking-wider font-bold text-indigo-200">Daily Exam Fuel</span>
+          <p id="quote-text" class="text-sm sm:text-base font-semibold leading-snug mt-0.5"></p>
+          <p id="quote-author" class="text-xs text-indigo-200 mt-1 font-medium"></p>
+        </div>
+      </div>
+      <button id="next-quote-btn" class="self-start sm:self-center shrink-0 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition flex items-center gap-1.5 border border-white/15">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Next Quote
+      </button>
+    </section>
+
+    <!-- TAB 1: TODAY'S TASKS -->
+    <div id="tab-tasks" class="tab-panel space-y-6 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Score Gauge Card -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col items-center justify-between">
+          <div class="w-full flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Weighted Daily Score</h2>
+            <span id="score-grade-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">--</span>
+          </div>
+
+          <div class="relative my-4 flex items-center justify-center">
+            <svg class="w-44 h-44 -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="11" />
+              <circle id="score-ring" cx="60" cy="60" r="50" fill="none" stroke="#4f46e5" stroke-width="11"
+                stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="score-number" class="text-4xl font-extrabold text-slate-900 tracking-tight">0</span>
+              <span class="text-xs font-semibold text-slate-400">out of 100</span>
+            </div>
+          </div>
+
+          <div class="w-full grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center">
+            <div>
+              <p class="text-[11px] font-medium text-slate-400">Completed</p>
+              <p id="stat-tasks-done" class="text-sm font-bold text-slate-800">0/0</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-slate-400">Weight Sum</p>
+              <p id="stat-weight-sum" class="text-sm font-bold text-slate-800">0x</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-slate-400">Time Used</p>
+              <p id="stat-time-util" class="text-sm font-bold text-slate-800">0%</p>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-3 text-center">
+            &Sigma;(Weight &times; Completion %) &divide; &Sigma;(Weight) &times; 100
+          </p>
+        </div>
+
+        <!-- Task Entry Form Card -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 id="form-heading" class="text-base font-bold text-slate-900">Add Daily Exam Task</h2>
+              <p class="text-xs text-slate-500">Tougher tasks carry higher weightage (1x to 5x) toward the 100-mark score.</p>
+            </div>
+            <button id="cancel-edit-btn" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg bg-slate-100">Cancel Edit</button>
+          </div>
+
+          <form id="task-form" class="space-y-4">
+            <input type="hidden" id="edit-task-id" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="sm:col-span-2">
+                <label for="task-title" class="block text-xs font-semibold text-slate-700 mb-1">Task Title *</label>
+                <input id="task-title" type="text" required placeholder="e.g., Solve 30 Electrostatics PYQs"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition" />
+              </div>
+              <div>
+                <label for="task-time" class="block text-xs font-semibold text-slate-700 mb-1">Allocated Minutes *</label>
+                <input id="task-time" type="number" min="5" max="600" required value="60"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-2">Difficulty Weightage</label>
+              <div id="difficulty-selector" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <button type="button" data-diff="1" class="diff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition border-slate-200 bg-slate-50 text-slate-700">
+                  Very Easy<span class="block text-[10px] font-bold text-emerald-600">Weight 1</span>
+                </button>
+                <button type="button" data-diff="2" class="diff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition border-slate-200 bg-slate-50 text-slate-700">
+                  Easy<span class="block text-[10px] font-bold text-sky-600">Weight 2</span>
+                </button>
+                <button type="button" data-diff="3" class="diff-btn px-2.5 py-2 rounded-xl border-2 text-xs font-semibold transition border-brand-600 bg-brand-50 text-brand-700">
+                  Moderate<span class="block text-[10px] font-bold text-brand-600">Weight 3</span>
+                </button>
+                <button type="button" data-diff="4" class="diff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition border-slate-200 bg-slate-50 text-slate-700">
+                  Tough<span class="block text-[10px] font-bold text-amber-600">Weight 4</span>
+                </button>
+                <button type="button" data-diff="5" class="diff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition border-slate-200 bg-slate-50 text-slate-700">
+                  Very Tough<span class="block text-[10px] font-bold text-rose-600">Weight 5</span>
+                </button>
+              </div>
+              <input type="hidden" id="task-difficulty" value="3" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button type="submit" id="submit-task-btn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Add Task
+              </button>
+              <button type="button" id="save-snapshot-btn" class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-semibold transition">
+                Save Day to History
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Task List Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Today's Study Plan</h2>
+          <span id="task-count-pill" class="text-xs font-bold bg-slate-200 text-slate-700 px-2.5 py-0.5 rounded-full">0</span>
+        </div>
+        <button id="clear-all-btn" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+          Clear All Tasks
+        </button>
+      </div>
+
+      <div id="task-list" class="space-y-4"></div>
+
+      <div id="empty-tasks" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+        <h3 class="text-sm font-bold text-slate-800">No tasks added yet</h3>
+        <p class="text-xs text-slate-500 mt-1">Add a daily exam task above to start tracking weighted scores live with your friend.</p>
+      </div>
+    </div>
+
+    <!-- TAB 2: STUDY TIMER & TIME UTILIZATION -->
+    <div id="tab-timer" class="tab-panel hidden space-y-6 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center text-center">
+          <span id="timer-active-task-label" class="text-xs font-semibold px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100 mb-4">
+            Free Focus Session
+          </span>
+
+          <div class="relative flex items-center justify-center my-2">
+            <svg class="w-56 h-56 -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#e2e8f0" stroke-width="8" />
+              <circle id="timer-ring" cx="60" cy="60" r="52" fill="none" stroke="#4f46e5" stroke-width="8"
+                stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-display" class="text-5xl font-extrabold text-slate-900 tabular-nums tracking-tight">25:00</span>
+              <span id="timer-status" class="text-xs font-medium text-slate-400 mt-1">Ready to focus</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-2 mt-4">
+            <button data-preset="25" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">25m Pomodoro</button>
+            <button data-preset="45" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">45m Deep Work</button>
+            <button data-preset="60" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">60m Sprint</button>
+          </div>
+
+          <div class="flex items-center gap-3 mt-6">
+            <button id="timer-start-btn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Start
+            </button>
+            <button id="timer-pause-btn" class="hidden px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold shadow-md transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              Pause
+            </button>
+            <button id="timer-reset-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+              Reset
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-4">Every completed minute while running automatically logs into the linked task and syncs live.</p>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between space-y-5">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Time Utilization Check</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Track actual minutes studied versus allocated minutes across today's tasks.</p>
+
+            <div class="mt-4">
+              <label for="timer-task-select" class="block text-xs font-semibold text-slate-700 mb-1.5">Link Timer to Task</label>
+              <select id="timer-task-select" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">-- Free Focus Session (unlinked) --</option>
+              </select>
+            </div>
+
+            <div class="mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between text-xs font-semibold">
+                <span class="text-slate-600">Allocated: <strong id="util-allocated" class="text-slate-900">0 min</strong></span>
+                <span class="text-slate-600">Actual: <strong id="util-actual" class="text-brand-700">0 min</strong></span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                <div id="util-bar" class="h-full bg-brand-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span id="util-percent-label" class="font-bold text-slate-800">0% utilized</span>
+                <span id="util-gap-label" class="font-semibold text-rose-600">0 min remaining</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 border-t border-slate-100 pt-3">Tip: You can also type actual minutes directly inside any task card on the Tasks tab.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ACCOUNTABILITY REPORT -->
+    <div id="tab-report" class="tab-panel hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Daily Accountability Report</h2>
+          <p class="text-xs text-slate-500">Copy a clean summary ready to paste directly into WhatsApp.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="copy-whatsapp-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+            Copy Report (WhatsApp)
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold transition">
+            Print / PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+          <p class="text-xs font-medium text-slate-500">Final Score</p>
+          <p id="rep-score" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0/100</p>
+          <p id="rep-grade" class="text-xs font-semibold text-brand-600 mt-0.5">--</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+          <p class="text-xs font-medium text-slate-500">Tasks Completed</p>
+          <p id="rep-completed" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0/0</p>
+          <p id="rep-incomplete-count" class="text-xs text-slate-500 mt-0.5">0 incomplete</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+          <p class="text-xs font-medium text-slate-500">Allocated / Actual</p>
+          <p id="rep-time-pair" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">0 / 0m</p>
+          <p id="rep-time-gap" class="text-xs text-slate-500 mt-0.5">0m gap</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+          <p class="text-xs font-medium text-slate-500">Time Utilization</p>
+          <p id="rep-util" class="text-2xl sm:text-3xl font-extrabold text-brand-600 mt-1">0%</p>
+          <p class="text-xs text-slate-500 mt-0.5">Efficiency ratio</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-shadow-none">
+        <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">Dynamic Improvement Tips</h3>
+        <ul id="improvement-tips-list" class="space-y-2 text-sm text-slate-700"></ul>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-shadow-none">
+          <h3 class="text-sm font-bold text-emerald-700 mb-3">✅ Completed Tasks</h3>
+          <div id="rep-completed-list" class="space-y-2 text-xs sm:text-sm"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-shadow-none">
+          <h3 class="text-sm font-bold text-rose-700 mb-3">⚠️ Missed / Incomplete Tasks, Reasons &amp; Solutions</h3>
+          <div id="rep-incomplete-list" class="space-y-3 text-xs sm:text-sm"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: SCORE HISTORY -->
+    <div id="tab-history" class="tab-panel hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Multi-Day Score History</h2>
+          <p class="text-xs text-slate-500">Saved per room and synced live across devices.</p>
+        </div>
+        <button id="save-snapshot-btn-2" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition">
+          + Save Today's Snapshot
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 class="text-sm font-bold text-slate-900 mb-4">Recent Daily Scores (out of 100)</h3>
+        <div id="history-chart" class="h-48 flex items-end gap-3 sm:gap-5 px-2 pt-4 pb-1 border-b border-slate-200 overflow-x-auto"></div>
+        <p id="history-chart-empty" class="hidden text-center text-xs text-slate-400 py-10">No saved days yet. Click "Save Day to History" to start tracking.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Score</th>
+                <th class="px-4 py-3">Tasks Done</th>
+                <th class="px-4 py-3">Utilization</th>
+                <th class="px-4 py-3">Top Reason</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="py-5 text-center text-xs text-slate-400 no-print">
+    ExamPace &bull; Connected to Firebase project <span class="font-mono">exam-prep-4a8dc</span> with automatic localStorage backup.
+  </footer>
+
+  <!-- Modular Firebase v11.6.0 Firestore SDK + App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      onSnapshot,
+      setDoc
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    // Pre-configured with your exact Firebase credentials
+    const firebaseConfig = {
+      apiKey: "AIzaSyDhhI1Obg-omQfwqATZXCoiopd48loNSDo",
+      authDomain: "exam-prep-4a8dc.firebaseapp.com",
+      projectId: "exam-prep-4a8dc",
+      storageBucket: "exam-prep-4a8dc.firebasestorage.app",
+      messagingSenderId: "996631185727",
+      appId: "1:996631185727:web:29ee43637aefcd87b36b8a",
+      measurementId: "G-XWLQDVQ2VB"
+    };
+
+    const STORAGE_KEY_PREFIX = 'exampace_room_';
+    const ROLE_STORAGE_KEY = 'exampace_role_v1';
+
+    let db = null;
+    let roomCode = '';
+    let activeRole = localStorage.getItem(ROLE_STORAGE_KEY) || 'You';
+    let unsubscribeRoom = null;
+    let isApplyingRemote = false; // Prevents echo loops
+    let syncDebounce = null;
+
+    const DIFFICULTY_META = {
+      1: { label: 'Very Easy', weight: 1, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      2: { label: 'Easy',      weight: 2, badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+      3: { label: 'Moderate',  weight: 3, badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      4: { label: 'Tough',     weight: 4, badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      5: { label: 'Very Tough',weight: 5, badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+    };
+
+    const COMPLETION_OPTIONS = [
+      { value: 0,   label: 'None (0%)' },
+      { value: 25,  label: 'Some (25%)' },
+      { value: 50,  label: 'Half (50%)' },
+      { value: 75,  label: 'More than Half (75%)' },
+      { value: 100, label: 'Completed (100%)' },
+    ];
+
+    const REASON_SOLUTIONS = {
+      'Distractions/Phone': 'Put the phone in another room or use Focus Mode for 45-minute sprints.',
+      'Low Energy/Fatigue': 'Take a 20-minute rest, hydrate, and schedule tough chapters during peak energy hours.',
+      'Concept Too Hard': 'Watch a 10-minute concept recap, write down exact doubts, and discuss them immediately.',
+      'Poor Time Management': 'Time-block your top 3 tasks the night before using fixed start/end times.',
+      'Procrastination': 'Use the 5-minute rule: open the notes and solve just 1 easy question to build momentum.',
+      'Unexpected Interruption': 'Protect one uninterrupted morning slot before messages and errands begin.',
+      'Underestimated Effort': 'Split heavy topics into smaller 45–60 min subtasks with a 15-minute buffer.',
+    };
+
+    const QUOTES = [
+      { text: 'Discipline is choosing between what you want now and what you want most.', author: 'Abraham Lincoln' },
+      { text: 'Small daily improvements over time lead to stunning exam results.', author: 'Robin Sharma' },
+      { text: 'You do not rise to the level of your goals. You fall to the level of your systems.', author: 'James Clear' },
+      { text: 'Start where you are. Use what you have. Do what you can.', author: 'Arthur Ashe' },
+      { text: 'Success is the sum of small efforts, repeated day in and day out.', author: 'Robert Collier' },
+      { text: 'Focus on progress, not perfection. Every completed block counts.', author: 'ExamPace' },
+      { text: 'Hard tasks done first turn the rest of your day into a victory lap.', author: 'ExamPace' },
+    ];
+
+    let state = {
+      studentName: 'Aarav',
+      tasks: [],
+      history: [],
+    };
+
+    let quoteIndex = 0;
+    let timerInterval = null;
+    let timerTotalSec = 25 * 60;
+    let timerRemainSec = 25 * 60;
+    let timerSecAcc = 0;
+    let isTimerRunning = false;
+
+    /* ---------------- Helpers ---------------- */
+    function getTodayStr() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function formatPrettyDate(iso) {
+      const d = new Date(iso + 'T00:00:00');
+      return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function getOrCreateRoomCode() {
+      const params = new URLSearchParams(window.location.search);
+      const fromQuery = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (fromQuery.length >= 3) return fromQuery;
+      const saved = (localStorage.getItem('exampace_last_room') || '').toUpperCase();
+      if (saved.length >= 3) return saved;
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'EP';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function updateRoomUrl(code) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', code);
+        window.history.replaceState({}, '', url.toString());
+      } catch {}
+      localStorage.setItem('exampace_last_room', code);
+      document.getElementById('room-code-display').textContent = code;
+    }
+
+    function setSyncBadge(mode, text) {
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('sync-status-dot');
+      const label = document.getElementById('sync-status-text');
+      label.textContent = text;
+      if (mode === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else if (mode === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function openConfirm(title, text, onOk) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.getElementById('confirm-cancel').onclick = null;
+        document.getElementById('confirm-ok').onclick = null;
+      };
+      document.getElementById('confirm-cancel').onclick = cleanup;
+      document.getElementById('confirm-ok').onclick = () => { cleanup(); onOk(); };
+    }
+
+    /* ---------------- Storage & Cloud Sync ---------------- */
+    function loadLocalState(code) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PREFIX + code);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            studentName: parsed.studentName || 'Aarav',
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+            history: Array.isArray(parsed.history) ? parsed.history : [],
+          };
+          return;
+        }
+      } catch {}
+      state = { studentName: 'Aarav', tasks: [], history: [] };
+    }
+
+    function persistState(immediate = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY_PREFIX + roomCode, JSON.stringify(state));
+      } catch {}
+      if (!db || isApplyingRemote) return;
+
+      setSyncBadge('syncing', 'Syncing...');
+      const doWrite = async () => {
+        try {
+          const ref = doc(db, 'rooms', roomCode);
+          await setDoc(ref, {
+            studentName: state.studentName || 'Aarav',
+            tasks: state.tasks || [],
+            history: state.history || [],
+            updatedAt: Date.now(),
+            updatedBy: activeRole,
+          }, { merge: true });
+          setSyncBadge('live', 'Live Synced');
+        } catch (err) {
+          console.warn('Firestore write fallback to localStorage:', err);
+          setSyncBadge('local', 'Local Mode');
+        }
+      };
+      clearTimeout(syncDebounce);
+      if (immediate) doWrite();
+      else syncDebounce = setTimeout(doWrite, 220);
+    }
+
+    function subscribeToRoom(code) {
+      if (!db) {
+        setSyncBadge('local', 'Local Mode');
+        return;
+      }
+      if (unsubscribeRoom) unsubscribeRoom();
+      setSyncBadge('syncing', 'Syncing...');
+
+      const ref = doc(db, 'rooms', code);
+      unsubscribeRoom = onSnapshot(
+        ref,
+        (snap) => {
+          setSyncBadge('live', 'Live Synced');
+          if (snap.exists()) {
+            const remote = snap.data();
+            isApplyingRemote = true;
+            state = {
+              studentName: remote.studentName || state.studentName || 'Aarav',
+              tasks: Array.isArray(remote.tasks) ? remote.tasks : [],
+              history: Array.isArray(remote.history) ? remote.history : [],
+            };
+            const nameInput = document.getElementById('student-name');
+            if (nameInput && document.activeElement !== nameInput) {
+              nameInput.value = state.studentName;
+            }
+            try {
+              localStorage.setItem(STORAGE_KEY_PREFIX + code, JSON.stringify(state));
+            } catch {}
+            renderAll();
+            isApplyingRemote = false;
+          }
+        },
+        (err) => {
+          console.warn('Firestore listener error, using Local Mode:', err);
+          setSyncBadge('local', 'Local Mode');
+        }
+      );
+    }
+
+    function initFirebase() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        subscribeToRoom(roomCode);
+      } catch (err) {
+        console.warn('Firebase init error:', err);
+        setSyncBadge('local', 'Local Mode');
+      }
+    }
+
+    /* ---------------- Metrics & Tips ---------------- */
+    function computeMetrics() {
+      const totalTasks = state.tasks.length;
+      const completedTasks = state.tasks.filter(t => Number(t.completion) === 100).length;
+      const totalWeight = state.tasks.reduce((s, t) => s + (DIFFICULTY_META[t.difficulty]?.weight || 3), 0);
+      const earnedWeight = state.tasks.reduce((s, t) => s + ((DIFFICULTY_META[t.difficulty]?.weight || 3) * (Number(t.completion) / 100)), 0);
+      const score = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
+
+      const totalAllocated = state.tasks.reduce((s, t) => s + (Number(t.allocatedMin) || 0), 0);
+      const totalActual = state.tasks.reduce((s, t) => s + (Number(t.actualMin) || 0), 0);
+      const utilPct = totalAllocated > 0 ? Math.min(100, Math.round((totalActual / totalAllocated) * 100)) : 0;
+      const gapMin = Math.max(0, totalAllocated - totalActual);
+
+      let grade = 'Needs Focus';
+      let color = '#e11d48';
+      let badgeCls = 'bg-rose-50 text-rose-700 border border-rose-200';
+      if (totalTasks === 0) {
+        grade = 'No Tasks'; color = '#94a3b8'; badgeCls = 'bg-slate-100 text-slate-600';
+      } else if (score >= 80) {
+        grade = 'Excellent!'; color = '#059669'; badgeCls = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else if (score >= 50) {
+        grade = 'Good Progress'; color = '#d97706'; badgeCls = 'bg-amber-50 text-amber-700 border border-amber-200';
+      }
+
+      const reasonCounts = {};
+      state.tasks.filter(t => Number(t.completion) < 100 && t.reason).forEach(t => {
+        reasonCounts[t.reason] = (reasonCounts[t.reason] || 0) + 1;
+      });
+      const topReason = Object.entries(reasonCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+
+      return { totalTasks, completedTasks, totalWeight, score, totalAllocated, totalActual, utilPct, gapMin, grade, color, badgeCls, topReason, reasonCounts };
+    }
+
+    function generateTips(m) {
+      const tips = [];
+      if (m.totalTasks === 0) return ['Add 3–5 focused exam tasks for today with honest difficulty weights.'];
+      const heavyMissed = state.tasks.filter(t => Number(t.difficulty) >= 4 && Number(t.completion) < 100);
+      if (heavyMissed.length > 0) {
+        tips.push(`Prioritize heavy-weight tasks first: finishing <strong>${escapeHtml(heavyMissed[0].title)}</strong> gives the biggest score boost.`);
+      }
+      if (m.reasonCounts['Distractions/Phone']) {
+        tips.push('Phone distractions appeared today — keep the phone in another room during 45-minute study blocks.');
+      }
+      if (m.reasonCounts['Procrastination'] || m.reasonCounts['Low Energy/Fatigue']) {
+        tips.push('Start with a tiny 5-minute commitment to beat procrastination and build momentum.');
+      }
+      if (m.utilPct < 70 && m.totalAllocated > 0) {
+        tips.push(`Time utilization is ${m.utilPct}%. Try 25-minute Pomodoro sprints to close the ${m.gapMin}-minute gap.`);
+      }
+      if (m.score >= 80) {
+        tips.push('Strong consistency today! Lock in your first study slot tomorrow morning to keep the streak alive.');
+      } else if (tips.length === 0) {
+        tips.push('Review missed tasks now and schedule the highest-weight one first tomorrow.');
+      }
+      return tips;
+    }
+
+    /* ---------------- Render ---------------- */
+    function renderQuote() {
+      const q = QUOTES[quoteIndex % QUOTES.length];
+      document.getElementById('quote-text').textContent = `“${q.text}”`;
+      document.getElementById('quote-author').textContent = `— ${q.author}`;
+    }
+
+    function renderAll() {
+      const m = computeMetrics();
+
+      // Gauge
+      const ring = document.getElementById('score-ring');
+      ring.style.strokeDashoffset = 314.16 - (m.score / 100) * 314.16;
+      ring.style.stroke = m.color;
+      document.getElementById('score-number').textContent = m.score;
+      const badge = document.getElementById('score-grade-badge');
+      badge.textContent = m.grade;
+      badge.className = `text-xs font-bold px-2.5 py-1 rounded-full ${m.badgeCls}`;
+      document.getElementById('stat-tasks-done').textContent = `${m.completedTasks}/${m.totalTasks}`;
+      document.getElementById('stat-weight-sum').textContent = `${m.totalWeight}x`;
+      document.getElementById('stat-time-util').textContent = `${m.utilPct}%`;
+      document.getElementById('task-count-pill').textContent = m.totalTasks;
+
+      renderTaskList();
+      renderTimerTaskSelect();
+      renderUtilization(m);
+      renderReport(m);
+      renderHistory();
+    }
+
+    function renderTaskList() {
+      const container = document.getElementById('task-list');
+      const empty = document.getElementById('empty-tasks');
+      if (state.tasks.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      container.innerHTML = state.tasks.map(task => {
+        const diff = DIFFICULTY_META[task.difficulty] || DIFFICULTY_META[3];
+        const isIncomplete = Number(task.completion) < 100;
+        const compOptions = COMPLETION_OPTIONS.map(o =>
+          `<option value="${o.value}" ${Number(task.completion) === o.value ? 'selected' : ''}>${o.label}</option>`
+        ).join('');
+        const reasonOptions = Object.keys(REASON_SOLUTIONS).map(r =>
+          `<option value="${escapeHtml(r)}" ${task.reason === r ? 'selected' : ''}>${escapeHtml(r)}</option>`
+        ).join('');
+
+        return `
+        <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3 fade-in">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${diff.badge}">${diff.label} &bull; ${diff.weight}x</span>
+                ${task.lastEditedBy ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${task.lastEditedBy === 'Friend' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">Edited by ${escapeHtml(task.lastEditedBy)}</span>` : ''}
+              </div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 ${Number(task.completion) === 100 ? 'line-through text-slate-400' : ''}">${escapeHtml(task.title)}</h3>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="study-task" data-id="${task.id}" class="px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold transition">Study</button>
+              <button type="button" data-action="edit-task" data-id="${task.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" title="Edit">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button type="button" data-action="delete-task" data-id="${task.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs">
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-500">Completion Level</span>
+              <select data-action="set-comp" data-id="${task.id}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                ${compOptions}
+              </select>
+            </label>
+            <div class="flex flex-col justify-center">
+              <span class="font-semibold text-slate-500">Allocated Time</span>
+              <span class="text-sm font-bold text-slate-900 mt-0.5">${task.allocatedMin} min</span>
+            </div>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-500">Actual Studied (min)</span>
+              <input type="number" min="0" max="600" value="${task.actualMin || 0}" data-action="set-actual" data-id="${task.id}"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </label>
+          </div>
+
+          ${isIncomplete ? `
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3 fade-in">
+            <div>
+              <label class="block text-[11px] font-bold text-rose-800 mb-1">Reason for Not Completing</label>
+              <select data-action="set-reason" data-id="${task.id}" class="w-full rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-300">
+                <option value="">-- Select a reason --</option>
+                ${reasonOptions}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-800 mb-1">Actionable Solution</label>
+              <p class="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 min-h-[30px]">
+                ${escapeHtml(task.solution || 'Select a reason to get a tailored solution.')}
+              </p>
+            </div>
+          </div>` : ''}
+        </article>`;
+      }).join('');
+    }
+
+    function renderTimerTaskSelect() {
+      const sel = document.getElementById('timer-task-select');
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">-- Free Focus Session (unlinked) --</option>` +
+        state.tasks.map(t => `<option value="${t.id}">${escapeHtml(t.title)} (${t.allocatedMin}m)</option>`).join('');
+      if (state.tasks.some(t => t.id === cur)) sel.value = cur;
+    }
+
+    function renderUtilization(m) {
+      document.getElementById('util-allocated').textContent = `${m.totalAllocated} min`;
+      document.getElementById('util-actual').textContent = `${m.totalActual} min`;
+      document.getElementById('util-bar').style.width = `${m.utilPct}%`;
+      document.getElementById('util-percent-label').textContent = `${m.utilPct}% utilized`;
+      document.getElementById('util-gap-label').textContent = m.gapMin > 0 ? `${m.gapMin} min remaining` : 'Target met!';
+      document.getElementById('util-gap-label').className = m.gapMin > 0 ? 'font-semibold text-rose-600' : 'font-semibold text-emerald-600';
+    }
+
+    function renderReport(m) {
+      document.getElementById('rep-score').textContent = `${m.score}/100`;
+      document.getElementById('rep-grade').textContent = m.grade;
+      document.getElementById('rep-completed').textContent = `${m.completedTasks}/${m.totalTasks}`;
+      document.getElementById('rep-incomplete-count').textContent = `${m.totalTasks - m.completedTasks} incomplete`;
+      document.getElementById('rep-time-pair').textContent = `${m.totalAllocated} / ${m.totalActual}m`;
+      document.getElementById('rep-time-gap').textContent = `${m.gapMin}m gap`;
+      document.getElementById('rep-util').textContent = `${m.utilPct}%`;
+
+      document.getElementById('improvement-tips-list').innerHTML = generateTips(m).map(tip =>
+        `<li class="flex items-start gap-2"><span class="text-brand-600 font-bold">&bull;</span><span>${tip}</span></li>`
+      ).join('');
+
+      const done = state.tasks.filter(t => Number(t.completion) === 100);
+      document.getElementById('rep-completed-list').innerHTML = done.length === 0
+        ? `<p class="text-slate-400 italic">No tasks completed yet.</p>`
+        : done.map(t => `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100 flex justify-between gap-2">
+            <span class="font-semibold text-emerald-900">${escapeHtml(t.title)}</span>
+            <span class="text-[11px] font-bold text-emerald-700 shrink-0">${DIFFICULTY_META[t.difficulty].weight}x</span>
+          </div>`).join('');
+
+      const inc = state.tasks.filter(t => Number(t.completion) < 100);
+      document.getElementById('rep-incomplete-list').innerHTML = inc.length === 0
+        ? `<p class="text-emerald-600 font-medium">All tasks completed!</p>`
+        : inc.map(t => `<div class="p-3 rounded-xl bg-rose-50/70 border border-rose-100 space-y-1">
+            <div class="flex justify-between gap-2">
+              <span class="font-bold text-slate-900">${escapeHtml(t.title)}</span>
+              <span class="text-[11px] font-bold text-rose-700 shrink-0">${t.completion}%</span>
+            </div>
+            <p class="text-xs text-rose-800"><strong>Reason:</strong> ${escapeHtml(t.reason || 'Not recorded')}</p>
+            ${t.solution ? `<p class="text-xs text-emerald-800"><strong>Solution:</strong> ${escapeHtml(t.solution)}</p>` : ''}
+          </div>`).join('');
+    }
+
+    function renderHistory() {
+      const chart = document.getElementById('history-chart');
+      const empty = document.getElementById('history-chart-empty');
+      const tbody = document.getElementById('history-table-body');
+      if (!state.history || state.history.length === 0) {
+        chart.classList.add('hidden');
+        empty.classList.remove('hidden');
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No saved snapshots yet.</td></tr>`;
+        return;
+      }
+      chart.classList.remove('hidden');
+      empty.classList.add('hidden');
+      chart.innerHTML = state.history.slice(-10).map(h => {
+        const col = h.score >= 80 ? 'bg-emerald-500' : h.score >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+        return `<div class="flex flex-col items-center justify-end h-full min-w-[44px] flex-1">
+          <span class="text-xs font-extrabold text-slate-800 mb-1">${h.score}</span>
+          <div class="w-full max-w-[40px] rounded-t-lg ${col}" style="height:${Math.max(8, h.score)}%"></div>
+          <span class="text-[10px] font-semibold text-slate-500 mt-1.5 whitespace-nowrap">${formatPrettyDate(h.date)}</span>
+        </div>`;
+      }).join('');
+
+      tbody.innerHTML = [...state.history].reverse().map((h, i) => {
+        const realIdx = state.history.length - 1 - i;
+        const cls = h.score >= 80 ? 'bg-emerald-50 text-emerald-700' : h.score >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700';
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">${formatPrettyDate(h.date)}</td>
+          <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${cls}">${h.score}/100</span></td>
+          <td class="px-4 py-3 text-slate-600">${h.completed}/${h.total}</td>
+          <td class="px-4 py-3 text-slate-600">${h.utilPct}%</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">${escapeHtml(h.topReason || '—')}</td>
+          <td class="px-4 py-3 text-right"><button data-del-hist="${realIdx}" class="text-xs font-semibold text-rose-600 hover:underline">Remove</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    /* ---------------- Timer ---------------- */
+    function updateTimerUI() {
+      const m = Math.floor(timerRemainSec / 60);
+      const s = timerRemainSec % 60;
+      document.getElementById('timer-display').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      const ratio = timerTotalSec > 0 ? (timerTotalSec - timerRemainSec) / timerTotalSec : 0;
+      document.getElementById('timer-ring').style.strokeDashoffset = 326.73 * ratio;
+    }
+
+    function setTimerMinutes(mins, label) {
+      pauseTimer();
+      timerTotalSec = Math.max(1, Math.round(mins)) * 60;
+      timerRemainSec = timerTotalSec;
+      timerSecAcc = 0;
+      document.getElementById('timer-status').textContent = 'Ready to focus';
+      if (label) document.getElementById('timer-active-task-label').textContent = label;
+      updateTimerUI();
+    }
+
+    function startTimer() {
+      if (isTimerRunning) return;
+      isTimerRunning = true;
+      document.getElementById('timer-start-btn').classList.add('hidden');
+      document.getElementById('timer-pause-btn').classList.remove('hidden');
+      document.getElementById('timer-status').textContent = 'Focus session running...';
+      timerInterval = setInterval(() => {
+        if (timerRemainSec <= 0) {
+          pauseTimer();
+          document.getElementById('timer-status').textContent = 'Session completed!';
+          showToast('Focus session complete!', '🎉');
+          return;
+        }
+        timerRemainSec--;
+        timerSecAcc++;
+        if (timerSecAcc >= 60) {
+          timerSecAcc = 0;
+          const id = document.getElementById('timer-task-select').value;
+          const t = state.tasks.find(x => x.id === id);
+          if (t) {
+            t.actualMin = (Number(t.actualMin) || 0) + 1;
+            t.lastEditedBy = activeRole;
+            persistState();
+            renderAll();
+          }
+        }
+        updateTimerUI();
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      isTimerRunning = false;
+      clearInterval(timerInterval);
+      document.getElementById('timer-start-btn').classList.remove('hidden');
+      document.getElementById('timer-pause-btn').classList.add('hidden');
+      if (timerRemainSec > 0) document.getElementById('timer-status').textContent = 'Paused';
+    }
+
+    /* ---------------- Actions ---------------- */
+    function switchTab(name) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${name}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.className = btn.dataset.tab === name
+          ? 'nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-brand-600 text-white shadow-sm'
+          : 'nav-tab whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+      });
+    }
+
+    function setActiveRoleUI(role) {
+      activeRole = role;
+      localStorage.setItem(ROLE_STORAGE_KEY, role);
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        if (btn.dataset.role === role) {
+          btn.className = role === 'You'
+            ? 'role-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-white text-brand-700 shadow-sm'
+            : 'role-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-white text-emerald-700 shadow-sm';
+        } else {
+          btn.className = 'role-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-500 hover:text-slate-800';
+        }
+      });
+    }
+
+    function selectDifficultyUI(val) {
+      document.getElementById('task-difficulty').value = val;
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.className = Number(btn.dataset.diff) === Number(val)
+          ? 'diff-btn px-2.5 py-2 rounded-xl border-2 text-xs font-semibold transition border-brand-600 bg-brand-50 text-brand-700'
+          : 'diff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition border-slate-200 bg-slate-50 text-slate-700';
+      });
+    }
+
+    function resetForm() {
+      document.getElementById('task-form').reset();
+      document.getElementById('edit-task-id').value = '';
+      document.getElementById('task-time').value = 60;
+      selectDifficultyUI(3);
+      document.getElementById('form-heading').textContent = 'Add Daily Exam Task';
+      document.getElementById('submit-task-btn').textContent = '+ Add Task';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+    }
+
+    function copyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, '📋');
+      } catch {
+        showToast('Could not copy automatically.', '⚠️');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function saveDaySnapshot() {
+      const m = computeMetrics();
+      if (m.totalTasks === 0) return showToast('Add at least one task first.', '⚠️');
+      const today = getTodayStr();
+      const entry = { date: today, score: m.score, completed: m.completedTasks, total: m.totalTasks, utilPct: m.utilPct, topReason: m.topReason };
+      const idx = state.history.findIndex(h => h.date === today);
+      if (idx >= 0) state.history[idx] = entry;
+      else state.history.push(entry);
+      persistState(true);
+      renderHistory();
+      showToast('Snapshot saved to history!', '📊');
+    }
+
+    function copyWhatsAppReport() {
+      const m = computeMetrics();
+      const tipPlain = (generateTips(m)[0] || '').replace(/<[^>]+>/g, '');
+      const lines = [
+        `📊 *ExamPace Daily Accountability Report*`,
+        `🔑 Room: *${roomCode}*`,
+        `👤 Student: *${state.studentName || 'Student'}*`,
+        `📅 Date: ${formatPrettyDate(getTodayStr())}`,
+        ``,
+        `🏆 *Final Score:* ${m.score}/100 (${m.grade})`,
+        `✅ *Completed:* ${m.completedTasks}/${m.totalTasks}`,
+        `⏱ *Time Utilization:* ${m.totalActual}/${m.totalAllocated} min (${m.utilPct}%)`,
+        ``,
+      ];
+      const done = state.tasks.filter(t => Number(t.completion) === 100);
+      if (done.length) {
+        lines.push(`*Completed:*`);
+        done.forEach(t => lines.push(`• ${t.title} [${DIFFICULTY_META[t.difficulty].label}]`));
+        lines.push(``);
+      }
+      const inc = state.tasks.filter(t => Number(t.completion) < 100);
+      if (inc.length) {
+        lines.push(`*Missed / Incomplete:*`);
+        inc.forEach(t => {
+          lines.push(`• ${t.title} (${t.completion}%)`);
+          if (t.reason) lines.push(`  ↳ Reason: ${t.reason}`);
+          if (t.solution) lines.push(`  ↳ Fix: ${t.solution}`);
+        });
+        lines.push(``);
+      }
+      if (tipPlain) lines.push(`💡 *Improvement Tip:* ${tipPlain}`);
+      copyText(lines.join('\n'), 'WhatsApp report copied!');
+    }
+
+    /* ---------------- Boot ---------------- */
+    function init() {
+      roomCode = getOrCreateRoomCode();
+      updateRoomUrl(roomCode);
+      setActiveRoleUI(activeRole);
+      loadLocalState(roomCode);
+
+      document.getElementById('student-name').value = state.studentName;
+      document.getElementById('current-date-badge').textContent = formatPrettyDate(getTodayStr());
+      const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+      quoteIndex = dayOfYear % QUOTES.length;
+      renderQuote();
+
+      // Listeners
+      document.getElementById('student-name').addEventListener('input', (e) => {
+        state.studentName = e.target.value.trim() || 'Student';
+        persistState();
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.getElementById('next-quote-btn').addEventListener('click', () => { quoteIndex++; renderQuote(); });
+
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setActiveRoleUI(btn.dataset.role);
+          showToast(`Editing as ${btn.dataset.role}`, '👤');
+        });
+      });
+
+      document.getElementById('join-room-btn').addEventListener('click', () => {
+        const input = document.getElementById('join-room-input');
+        const code = (input.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (code.length < 3) return showToast('Enter a valid room code (3+ chars).', '⚠️');
+        roomCode = code;
+        updateRoomUrl(roomCode);
+        input.value = '';
+        loadLocalState(roomCode);
+        renderAll();
+        subscribeToRoom(roomCode);
+        showToast(`Joined room ${roomCode}`, '🔑');
+      });
+
+      document.getElementById('share-room-btn').addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', roomCode);
+        copyText(url.toString(), `Room link copied! (${roomCode})`);
+      });
+
+      document.querySelectorAll('.diff-btn').forEach(btn => btn.addEventListener('click', () => selectDifficultyUI(btn.dataset.diff)));
+
+      document.getElementById('task-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('edit-task-id').value;
+        const title = document.getElementById('task-title').value.trim();
+        const allocatedMin = Math.max(5, Number(document.getElementById('task-time').value) || 30);
+        const difficulty = Number(document.getElementById('task-difficulty').value) || 3;
+        if (!title) return;
+        if (id) {
+          const t = state.tasks.find(x => x.id === id);
+          if (t) {
+            t.title = title; t.allocatedMin = allocatedMin; t.difficulty = difficulty; t.lastEditedBy = activeRole;
+          }
+          showToast('Task updated!', '✏️');
+        } else {
+          state.tasks.unshift({
+            id: 't_' + Date.now(),
+            title,
+            difficulty,
+            allocatedMin,
+            actualMin: 0,
+            completion: 0,
+            reason: '',
+            solution: '',
+            lastEditedBy: activeRole,
+          });
+          showToast('Task added!', '✅');
+        }
+        resetForm();
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
+      document.getElementById('clear-all-btn').addEventListener('click', () => {
+        if (!state.tasks.length) return;
+        openConfirm('Clear All Tasks?', 'Remove all tasks for today?', () => {
+          state.tasks = [];
+          persistState(true);
+          renderAll();
+          showToast('All tasks cleared.', '🗑️');
+        });
+      });
+
+      const listEl = document.getElementById('task-list');
+      listEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id } = btn.dataset;
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+        if (action === 'delete-task') {
+          openConfirm('Delete Task?', `Remove "${task.title}"?`, () => {
+            state.tasks = state.tasks.filter(t => t.id !== id);
+            persistState(true);
+            renderAll();
+            showToast('Task deleted.', '🗑️');
+          });
+        } else if (action === 'edit-task') {
+          document.getElementById('edit-task-id').value = task.id;
+          document.getElementById('task-title').value = task.title;
+          document.getElementById('task-time').value = task.allocatedMin;
+          selectDifficultyUI(task.difficulty);
+          document.getElementById('form-heading').textContent = 'Edit Exam Task';
+          document.getElementById('submit-task-btn').textContent = 'Update Task';
+          document.getElementById('cancel-edit-btn').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (action === 'study-task') {
+          document.getElementById('timer-task-select').value = task.id;
+          setTimerMinutes(task.allocatedMin, `Focusing: ${task.title}`);
+          switchTab('timer');
+        }
+      });
+
+      listEl.addEventListener('change', (e) => {
+        const el = e.target;
+        const { action, id } = el.dataset;
+        if (!action || !id) return;
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+        if (action === 'set-comp') {
+          task.completion = Number(el.value);
+          task.lastEditedBy = activeRole;
+        } else if (action === 'set-actual') {
+          task.actualMin = Math.max(0, Number(el.value) || 0);
+          task.lastEditedBy = activeRole;
+        } else if (action === 'set-reason') {
+          task.reason = el.value;
+          task.solution = REASON_SOLUTIONS[el.value] || '';
+          task.lastEditedBy = activeRole;
+        }
+        persistState();
+        renderAll();
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
+        const m = Number(btn.dataset.preset);
+        setTimerMinutes(m, `${m}-Min Focus Session`);
+      }));
+      document.getElementById('timer-start-btn').addEventListener('click', startTimer);
+      document.getElementById('timer-pause-btn').addEventListener('click', pauseTimer);
+      document.getElementById('timer-reset-btn').addEventListener('click', () => setTimerMinutes(timerTotalSec / 60));
+      document.getElementById('timer-task-select').addEventListener('change', (e) => {
+        const t = state.tasks.find(x => x.id === e.target.value);
+        if (t) setTimerMinutes(t.allocatedMin, `Focusing: ${t.title}`);
+        else document.getElementById('timer-active-task-label').textContent = 'Free Focus Session';
+      });
+
+      document.getElementById('save-snapshot-btn').addEventListener('click', saveDaySnapshot);
+      document.getElementById('save-snapshot-btn-2').addEventListener('click', saveDaySnapshot);
+      document.getElementById('copy-whatsapp-btn').addEventListener('click', copyWhatsAppReport);
+
+      document.getElementById('history-table-body').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-del-hist]');
+        if (!btn) return;
+        state.history.splice(Number(btn.dataset.delHist), 1);
+        persistState(true);
+        renderHistory();
+      });
+
+      updateTimerUI();
+      renderAll();
+      initFirebase();
+    }
+
+    init();
+  </script>
+</body>
+</html>
